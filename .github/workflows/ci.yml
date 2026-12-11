@@ -1,12 +1,30 @@
 name: ci
 on: [push]
 jobs:
-  test:
+  quality:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - run: pip install -r requirements-dev.txt
-      - run: pytest
+      - name: Install
+        run: pip install -r requirements-dev.txt
+      - name: Lint
+        run: ruff check src tests
+      - name: Unit tests
+        run: pytest tests/unit tests/whitebox tests/blackbox tests/test_smoke.py --cov=campusshop --cov-branch --cov-report=term-missing
+      - name: Integration tests
+        run: pytest tests/integration --cov=campusshop --cov-branch --cov-append --cov-report=term-missing
+      - name: Install browser
+        run: playwright install --with-deps chromium
+      - name: End-to-end tests
+        run: pytest tests/e2e --cov=campusshop --cov-branch --cov-append --cov-report=term-missing --cov-report=term:reports/coverage/coverage.txt --cov-report=html:reports/coverage/html
+      - name: Quality gate
+        run: python -m coverage report --fail-under=80
+      - name: Publish reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-reports
+          path: reports/

@@ -1,0 +1,20 @@
+................x...x.................x...x..x..xx.xxxxx.......x........ [ 62%]
+...........x......................xx.xx.....                             [100%]
+================================ tests coverage ================================
+_______________ coverage: platform linux, python 3.13.18-final-0 _______________
+
+Name                         Stmts   Miss Branch BrPart  Cover   Missing
+------------------------------------------------------------------------
+src/campusshop/__init__.py       0      0      0      0   100%
+src/campusshop/__main__.py       3      3      2      0     0%   1-4
+src/campusshop/app.py           59      0      6      0   100%
+src/campusshop/coupons.py       18      0      0      0   100%
+src/campusshop/errors.py        16      0      0      0   100%
+src/campusshop/gateways.py      43      1      2      0    98%   32
+src/campusshop/loyalty.py       37      0     14      0   100%
+src/campusshop/models.py        15      0      0      0   100%
+src/campusshop/pricing.py       31      0     12      0   100%
+src/campusshop/service.py       92      0     38      0   100%
+------------------------------------------------------------------------
+TOTAL                          314      4     74      0    98%
+98 passed, 18 xfailed in 3.78s
