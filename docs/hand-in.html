@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>CampusShop test report</title>
+<style>
+  body { font-family: Liberation Serif, serif; font-size: 11pt; line-height: 1.35; margin: 0; }
+  h1 { font-size: 16pt; margin: 0 0 4px; }
+  h2 { font-size: 13pt; margin: 12px 0 4px; }
+  p { margin: 4px 0; }
+  table { border-collapse: collapse; width: 100%; margin: 6px 0 8px; font-size: 9.5pt; }
+  th, td { border: 1px solid #444; padding: 2px 4px; vertical-align: top; }
+  th { background: #eee; }
+  code { font-family: Liberation Mono, monospace; font-size: 9pt; }
+</style>
+</head>
+<body>
+<h1>CampusShop quality report</h1>
+<p>CSE 3200 Software Quality Testing. System under test: the CampusShop starter (Flask). I did not change <code>src/</code> except to add rule R7. Defects are reported, not fixed. Full tests and notes are in the <code>develop</code> branch.</p>
+
+<h2>1. Quality and the plan</h2>
+<p>Product-based quality means the service matches rules R1 to R7. User-based quality means a student can place an order, pay the right total, and not have another student open that order. In scope: create, fetch, pay, ship, deliver, cancel, and the page at <code>/ui</code>. Out of scope: a real bank, and any host that is not this machine.</p>
+<p>Unit tests hit the calculator and <code>OrderService</code> with doubles. Integration tests hit the routes and the status codes. System tests are three UI paths. Acceptance is the rules, judged from the specification. Non-functional checks are load, security, and the page.</p>
+<table>
+<tr><th>Risk</th><th>L</th><th>I</th><th>Test</th></tr>
+<tr><td>Staff charged 5% instead of 15%</td><td>H</td><td>H</td><td>Decision table, staff rows</td></tr>
+<tr><td>Paid cancel does not refund</td><td>M</td><td>H</td><td>Mock on <code>refund</code></td></tr>
+<tr><td>One customer reads another's order</td><td>M</td><td>H</td><td>GET with a second customer id</td></tr>
+<tr><td>Out of stock still pays</td><td>M</td><td>H</td><td>Pay at stock 0, including quantity 1</td></tr>
+<tr><td>Coupon text is copied into SQL</td><td>L</td><td>H</td><td>Bandit, plus a coupon containing a quote</td></tr>
+<tr><td>Shipping charged at exactly 100</td><td>M</td><td>M</td><td>25 notebooks, subtotal 100</td></tr>
+</table>
+<p>Entry: the two smoke tests pass. Exit: every rule has a test, defects are filed, and the pipeline fails under 80% coverage or on a real test failure. I will not recommend a release while staff are overcharged, refunds are skipped, or orders are readable by anyone. Tools: pytest, coverage, ruff, bandit, mutmut, Locust, Playwright, GitHub Actions. Life cycle: plan, design, implement, execute, report.</p>
+
+<h2>2. Black box</h2>
+<p>Quantity is valid from 1 to 50 inclusive. Lines are valid from 1 to 20. Boundaries tested: 0, 1, 2, 25, 49, 50, 51 and line counts 0, 1, 2, 19, 20, 21. Quantity 50 is rejected because the code uses <code>qty &lt; 50</code>. That is DEF-05. <code>True</code> is also rejected, because bool is a subclass of int. More than 12 cases are in <code>tests/blackbox/test_r1_partitions.py</code>.</p>
+<p>Pricing expected totals follow the rules: student 10%, staff 15%, coupon after that discount, BULK20 only at a subtotal of at least 200, shipping free at 100 or for staff. I dropped "student and staff at once" and "two coupons". BULK20 under 200 matches the no-coupon total, so those rows are merged, and one such case is still executed. Sample orders: 10 notebooks = 40, 25 notebooks = 100, 4 hoodies + 5 notebooks = 200, 4 hoodies + 6 notebooks = 204.</p>
+<table>
+<tr><th>Customer</th><th>Coupon</th><th>Subtotal</th><th>Expected</th><th>Result</th></tr>
+<tr><td>GUEST</td><td>none / WELCOME5</td><td>40</td><td>47.50 / 42.50</td><td>pass</td></tr>
+<tr><td>GUEST</td><td>none</td><td>100</td><td>100.00</td><td>DEF-04, actual 107.50</td></tr>
+<tr><td>GUEST</td><td>BULK20</td><td>200</td><td>160.00</td><td>DEF-03, actual 200</td></tr>
+<tr><td>GUEST</td><td>BULK20</td><td>204</td><td>163.20</td><td>pass</td></tr>
+<tr><td>STUDENT</td><td>WELCOME5</td><td>40</td><td>38.50</td><td>DEF-02, actual 39.00</td></tr>
+<tr><td>STUDENT</td><td>BULK20</td><td>204</td><td>146.88</td><td>pass (two percentages commute)</td></tr>
+<tr><td>STAFF</td><td>none</td><td>40</td><td>34.00</td><td>DEF-01, actual 38.00</td></tr>
+<tr><td>STAFF</td><td>BULK20</td><td>200</td><td>136.00</td><td>DEF-01</td></tr>
+</table>
+<p>WELCOME5 can be used twice by the same customer (DEF-06). <code>has_used</code> works. <code>create_order</code> never calls it.</p>
+<p>States: CREATED to PAID, CREATED to CANCELLED, PAID to SHIPPED, PAID to CANCELLED, SHIPPED to DELIVERED all succeed. Invalid and rejected: ship or deliver from CREATED, deliver from PAID, cancel from DELIVERED, pay from CANCELLED. Cancel from SHIPPED returns 200 (DEF-08). The paid cancel changes the status and does not call <code>refund</code> (DEF-09).</p>
+
+<h2>3. White box</h2>
+<p><code>PricingCalculator.calculate_total</code> has seven predicates: the loop, WELCOME5, BULK20, subtotal &gt; 200, running &lt; 0, running &gt; 100, and the STAFF half of the <code>or</code>. Cyclomatic complexity is 8. The tests in <code>tests/whitebox/test_pricing_branches.py</code> cover every branch. coverage.py reports <code>pricing.py</code> at 100% statement and branch coverage. The empty list is only reachable by calling the calculator directly, because the service rejects an empty order first. Loop cases: 0 lines, 1 line, 3 lines (subtotal 36), and 20 lines (subtotal 20). These tests follow the code. The black-box tests follow the rules. The gap between them is the defect.</p>
+
+<h2>4. Doubles and R7</h2>
+<p>Stub inventory returns one stock number and does not change. I use it to force the out-of-stock branch. A mock gateway checks that <code>charge</code> is called once with 24.50 for two mugs, and that <code>refund</code> is called on a paid cancel (it is not: DEF-09). A fake inventory is a dict that really decrements. A spy records <code>reduce_stock</code> and still decrements, so I see both the call <code>("MUG", 2)</code> and the stock going from 5 to 3.</p>
+<p>R7: a STUDENT id ending in <code>@stud.campus.edu</code>, with 5 or more units, gets another 2% after the 10% student discount and before the coupon. I read "items" as total quantity, because R1 says "line items" when it means rows. Five notebooks at 4.00: student discount 2.00, loyalty 0.36, shipping 7.50, total 25.14. The same order without the suffix stays on the old calculator and totals 25.50. The red run failed on import (<code>reports/tdd-red.txt</code>). Commits: RED, GREEN, REFACTOR. Orders that are not eligible still use the old calculator, so DEF-01 stays open.</p>
+
+<h2>5. Integration and automation</h2>
+<p>Bottom-up. The leaves (pricing, coupons, gateway) have no stubs. <code>OrderService</code> is driven with a stub inventory, stub coupons, and a mock gateway. The routes use the real service, except the timeout test, which replaces <code>charge</code> so it raises <code>PaymentTimeout</code> and the route returns 504. Big-bang would have mixed a pricing bug with a routing bug. Ten or more API tests cover the life cycle, 400, 401, 402, 404, 409, and 504. The contract for GET <code>/orders/{id}</code> checks the field list. Renaming <code>id</code> to <code>order_id</code> fails that check.</p>
+<p>UI: one page object, three tests (create shows 11.50 and CREATED, pay, cancel). Suite shape: 35 unit and white-box, 78 API, 3 end-to-end, 116 collected. It is not a pyramid. The API layer is wide because each boundary and each pricing rule is asserted on the route. I would later move the pure totals onto the calculator and keep the routes for status codes. CI installs, lints, runs unit then integration then end-to-end, publishes reports, and fails under 80% coverage. Local result: 98 passed, 18 xfailed, 0 failed, 98% branch coverage. The xfail marks keep known defects visible without failing every push.</p>
+
+<h2>6. Mutation, defects, performance</h2>
+<p>mutmut on <code>pricing.py</code> and <code>service.py</code>: 102 killed and 46 survived out of 148 (68.9%) before the extra tests. After tests at subtotal 201, amount 0.50, shipping at 101, and a check that WELCOME5 is marked used: 110 killed, 38 survived (74.3%). Survivors I am calling equivalent: <code>frozen=False</code> (nothing assigns to Pricing), <code>running &lt;= 0</code> instead of <code>&lt; 0</code> (zero stays zero), and <code>round(..., 3)</code> on values that are already in hundredths. A real gap was <code>&gt; 200</code> moved to <code>&gt; 201</code>: 100% branch coverage still passed, because 200 and 300 do not sit on 201. Coverage asks whether the branch ran, not whether 201 is on the correct side.</p>
+<table>
+<tr><th>ID</th><th>Defect</th><th>Sev</th><th>Pri</th></tr>
+<tr><td>DEF-01</td><td>Staff rate is 5%, not 15%. 10 notebooks total 38 instead of 34.</td><td>H</td><td>H</td></tr>
+<tr><td>DEF-02</td><td>WELCOME5 is taken before the student discount. Total 39 instead of 38.50.</td><td>H</td><td>H</td></tr>
+<tr><td>DEF-09</td><td>Cancelling a paid order never calls refund.</td><td>H</td><td>H</td></tr>
+<tr><td>DEF-10</td><td>GET /orders/{id} ignores the customer. Bob can read Alice.</td><td>H</td><td>H</td></tr>
+<tr><td>DEF-07</td><td>Quantity 1 skips the stock check. One CAP still pays.</td><td>H</td><td>L</td></tr>
+<tr><td>DEF-11</td><td>Coupon text is interpolated into SQL. Bandit B608.</td><td>H</td><td>L</td></tr>
+<tr><td>DEF-12</td><td>Ship with no X-Customer-Id returns 200.</td><td>H</td><td>M</td></tr>
+<tr><td>DEF-03</td><td>BULK20 uses &gt; 200, so exactly 200 gets nothing.</td><td>M</td><td>M</td></tr>
+<tr><td>DEF-06</td><td>WELCOME5 can be used twice.</td><td>M</td><td>M</td></tr>
+<tr><td>DEF-08</td><td>A shipped order can be cancelled.</td><td>M</td><td>M</td></tr>
+<tr><td>DEF-04</td><td>Shipping is charged at exactly 100. Harm is 7.50, fix is one comparison.</td><td>L</td><td>H</td></tr>
+<tr><td>DEF-05</td><td>Quantity 50 is rejected. Only that one value is wrong.</td><td>L</td><td>H</td></tr>
+</table>
+<p>DEF-04 is low severity and high priority. DEF-11 is high severity and low priority for this build: the database is in memory and holds no card numbers, but the query must be parameterised before the service leaves the laptop. Five whys on DEF-09: cancel only sets the status; the refund call was never added; the starter tests only create and fetch; the root cause is a missing side effect with no test that named it.</p>
+<p>Static triage: B608/S608 true positive (DEF-11). ARG002 unused <code>customer_id</code> on <code>get_order</code> true positive (DEF-10). SIM102 nested if, SIM108 ternary, and E501 long lines are won't-fix: style, and I am not rewriting starter branches. Load, 10 users, 80% reads, think time 1–2 s, 20 s, localhost only: 0 errors, about 6.7 req/s, p50 6 ms, p95 10 ms, p99 12 ms. Stress, 80 users: 0 errors, about 54 req/s, p50 6 ms, p95 37 ms, p99 47 ms. The median held. The tail moved. I call that the start of saturation. The likely limit is the 1 ms sleep inside <code>get_price</code>, called once per line per line, on a single Flask process. A soak would watch RSS, file descriptors, and p95 for an hour. I did not run that hour. SQLite connections are left open when a service object is discarded, which is the first thing I would watch.</p>
+
+<h2>7. Security, usability, exploration, recommendations</h2>
+<p>Local only. No ZAP in the starter, so the scan is bandit. A01: Bob reads Alice's order, fail, DEF-10. A03: a coupon with a quote is not a normal 400, fail, DEF-11. A04: one CAP at stock 0 still pays, fail, DEF-07. A07: missing header on create is 401, pass. A07 on ship: missing header still ships, fail, DEF-12.</p>
+<p>The page can create, pay, and cancel (Playwright). Failures only say "Error 400", severity 3, visibility and recovery. Body text is #888 on white, about 3.5 to 1, which misses WCAG AA 4.5 to 1, severity 3. SKUs instead of names, severity 2. No confirm on pay or cancel, severity 2. Ship and deliver are not on the page, severity 2. Accessibility: the contrast failure, and <code>#message</code> has no <code>role="alert"</code>. Labels and <code>lang</code> are fine.</p>
+<p>Charter on 11 Dec 2026: odd coupons, quantities, headers, duplicate lines. About 15 minutes to design, 25 to execute, 20 to trace failures into the methods. New questions, not new defects: duplicate MUG lines are priced separately (total 24.50), an unknown JSON field is ignored, <code>welcome5</code> in lower case is a 400. CAP is listed at stock 0, which is DEF-07 again.</p>
+<p>A recommender is not like pricing. I would test the training data first, including whether a bad join duplicates orders. Evaluation is a held-out ranking score, sliced by customer type, not one expected list. I would assert properties (real SKUs, no negative price), pin the model version, and watch click rate in production because the catalogue will drift. The pricing total does not drift unless we ship a code change.</p>
+<p><strong>Do not ship.</strong> DEF-01, DEF-09 and DEF-10 are enough on their own. R7 is in and tested. I would ship only after those three, plus DEF-02, are fixed and their xfail marks are removed.</p>
+<p>Integrity: I used Grok, in Cursor, to help draft the tests and these notes from the exam paper and the starter. I ran the suite on this machine and checked the totals against the rules. I can walk through any test in the viva. I did not copy another student's work, and I did not scan any system except the local CampusShop process.</p>
+</body>
+</html>
