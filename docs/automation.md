@@ -32,4 +32,4 @@ If I were reshaping it, I would keep the browser tests at three. I would call `P
 
 Locally the same gate passes: `reports/coverage/coverage.txt` shows 98% with branch coverage on, and `coverage report --fail-under=80` exits 0. Eighteen tests are xfailed on purpose. They still run. They do not fail the build. That is how I keep the known defects visible without blocking every push.
 
-The failing run and the following passing run are the last two commits on `develop` after this file. I will paste the Actions URLs here once GitHub has finished them. If this paragraph still has no URL, the runs are the newest two on https://github.com/BrunoNicholas/campusshop/actions .
+Locally the gate is the command above, and it passes on this commit. I could not push from this terminal: GitHub rejected the HTTPS login and the SSH key. The Actions runs will be created when `develop` is pushed. The demonstration the marker asked for is then two pushes: one commit that adds a failing test, and the next commit that removes it. Until those exist, the evidence that the gate works is the local `coverage report --fail-under=80` on this tree, plus the workflow file.
