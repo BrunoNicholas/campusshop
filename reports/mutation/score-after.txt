@@ -1,0 +1,12 @@
+Mutation run after the extra boundary and coupon tests.
+
+killed: 110
+survived: 38
+total: 148
+score: 74.3%
+
+pricing.py: 48 killed, 6 survived
+service.py: 62 killed, 32 survived
+
+The pricing survivors left are the frozen dataclass flag and round(..., 3).
+See docs/adequacy.md.

@@ -1,0 +1,6 @@
+# The starter files are out of scope except for rule R7.
+# These two findings are triaged in docs/static-analysis.md.
+
+[lint.per-file-ignores]
+"src/campusshop/pricing.py" = ["SIM102"]
+"src/campusshop/service.py" = ["I001"]

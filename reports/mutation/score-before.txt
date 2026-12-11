@@ -1,0 +1,12 @@
+Mutation run before the extra tests.
+Tool: mutmut 2.5.1
+Targets: src/campusshop/pricing.py, src/campusshop/service.py
+Tests: tests/whitebox and tests/unit
+
+killed: 102
+survived: 46
+total: 148
+score: 68.9%
+
+pricing.py: 45 killed, 9 survived
+service.py: 57 killed, 37 survived

@@ -6,3 +6,5 @@ htmlcov/
 .venv313/
 mutmut-cache
 .mutmut-cache
+test-results/
+playwright-report/
