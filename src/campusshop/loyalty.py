@@ -23,6 +23,7 @@ def eligible(customer_id, customer_type, items) -> bool:
 
 
 def coupon_discount(subtotal, after_loyalty, coupon):
+    """WELCOME5 is a flat 5.00. BULK20 is 20 percent after loyalty, from 200 up."""
     if coupon == "WELCOME5":
         return 5.00
     if coupon == "BULK20" and subtotal >= 200:
@@ -31,6 +32,7 @@ def coupon_discount(subtotal, after_loyalty, coupon):
 
 
 def shipping_for(amount):
+    """Free at 100 or more. Staff orders never reach this calculator."""
     if amount >= 100:
         return 0.0
     return 7.50
