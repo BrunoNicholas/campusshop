@@ -4,6 +4,7 @@ from . import models
 from .errors import (InvalidStateError, NotFoundError, OutOfStockError,
                      ValidationError)
 from .models import Order
+from .loyalty import LoyaltyPricing, eligible
 from .pricing import DISCOUNT_RATES, PricingCalculator
 
 
@@ -29,8 +30,11 @@ class OrderService:
             raise ValidationError("unknown coupon")
 
         lines = self._resolve_lines(items)
-        pricing = self.calculator.calculate_total(
-            [(price, qty) for _, price, qty in lines], customer_type, coupon)
+        price_lines = [(price, qty) for _, price, qty in lines]
+        if eligible(customer_id, customer_type, items):
+            pricing = LoyaltyPricing().calculate(price_lines, coupon)
+        else:
+            pricing = self.calculator.calculate_total(price_lines, customer_type, coupon)
 
         order = Order(
             id=f"ORD-{next(self._ids)}",

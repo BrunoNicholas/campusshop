@@ -10,6 +10,7 @@ class Pricing:
     coupon_discount: float
     shipping: float
     total: float
+    loyalty_discount: float = 0.0
 
 
 class PricingCalculator:
