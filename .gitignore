@@ -8,3 +8,5 @@ mutmut-cache
 .mutmut-cache
 test-results/
 playwright-report/
+CampusShop-submission*
+docs/CampusShop-submission*
